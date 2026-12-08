@@ -859,7 +859,7 @@ curl prompts for Amy's **AD password**.
 
 > **Roadblock:** `sudo tail -n 40 /var/log/stalwart/stalwart.log*` gave `cannot open '/var/log/stalwart/stalwart.log*': No such file or directory`, though it had worked earlier from a root shell. **Cause:** the `*` is expanded by **your** shell before `sudo` runs. A normal user cannot list `/var/log/stalwart/`, so the pattern stays literal. **Fix:** name the file exactly (`stalwart.log.$(date -u +%F)`; files are named by **UTC date**, so after 19:00 Eastern it is already the next day), or let root expand it: `sudo sh -c 'tail -n 40 /var/log/stalwart/stalwart.log.*'`.
 
-> **Roadblock:** Event Viewer on the admin laptop could not connect to DC-02 (`cannot be connected ... enable COM+ Network Access (DCOM-In) and all rules in the Remote Event Log Management group`). **Workaround:** RDP to DC-02 and use Event Viewer there. **Open item:** enable those firewall rules on servers by GPO (needed for observability, SAM-ADM-010).
+> **Roadblock:** Event Viewer on the admin laptop could not connect to DC-02 (`cannot be connected ... enable COM+ Network Access (DCOM-In) and all rules in the Remote Event Log Management group`). **Workaround:** RDP to DC-02 and use Event Viewer there. **Open item:** enable those firewall rules on servers by GPO (needed for observability, SAM-ADM-011).
 
 ### F8. AD administrator, retire the recovery admin, mail between two users
 
