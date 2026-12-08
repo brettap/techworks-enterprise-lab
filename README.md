@@ -18,6 +18,9 @@ This repository holds the build documentation, scripts, and sample data for that
 | Automation | PowerShell remoting, scheduled tasks, VM power scheduling with `vmrun`, DPAPI-protected secrets | SAM-ADM-001 |
 | File services | NTFS vs share permissions, access-based enumeration, drive maps by group, UAC behaviour on servers | SAM-ADM-001 |
 | Application support | Deploying desktop accounting software, importing data, diagnosing and clearing stale file locks from evidence | SAM-ADM-002 |
+| Linux administration (RHEL) | Minimal and GUI installs, local DVD repository, joining AD with `realm`, sign-in and sudo by AD group, Cockpit, firewalld, systemd | [SAM-ADM-004](docs/SAM-ADM-004-Red-Hat-foundation.md), [SAM-ADM-005](docs/SAM-ADM-005-Email.md) |
+| Email | Self-hosted mail server, AD as the user directory over LDAPS, service accounts, IMAP and SMTP over TLS, backups and retention | [SAM-ADM-005](docs/SAM-ADM-005-Email.md) |
+| PKI and certificates | Enterprise root CA, auto-enrollment by GPO, LDAPS, trusting the root on Linux, CSRs and `certreq` for Linux servers | [SAM-ADM-006](docs/SAM-ADM-006-Certificate-Services.md) |
 | Linux administration | apt signing-key rotation, fingerprint verification | [SAM-016](docs/SAM-016-NO_PUBKEY-error.md) |
 | Documentation | A layered runbook standard written for Level 1 technicians through architects | [Documentation standard](#documentation-standard) |
 
@@ -48,6 +51,10 @@ This repository holds the build documentation, scripts, and sample data for that
 | --- | --- | --- |
 | [SAM-ADM-001](docs/SAM-ADM-001-Simulating-winuser-activity.md) | Simulating Windows user activity | Build guide |
 | [SAM-ADM-002](docs/SAM-ADM-002-GnuCash-shared-book-and-file-locks.md) | GnuCash shared book and file locks | Build guide and support scenario |
+| [SAM-ADM-003](docs/SAM-ADM-003-Automated-lab-diagrams.md) | Automated lab diagrams | Build guide |
+| [SAM-ADM-004](docs/SAM-ADM-004-Red-Hat-foundation.md) | Red Hat foundation: RHEL 10 build, local repository, domain join, sign-in and sudo by AD group | Build guide |
+| [SAM-ADM-005](docs/SAM-ADM-005-Email.md) | Email: Stalwart mail server on RHEL with AD sign-in over LDAPS | Build guide and support scenarios |
+| [SAM-ADM-006](docs/SAM-ADM-006-Certificate-Services.md) | Certificate Services: enterprise root CA (AD CS), LDAPS on the DCs, certificates for Linux servers | Build guide |
 | [SAM-016](docs/SAM-016-NO_PUBKEY-error.md) | apt NO_PUBKEY after a vendor key rotation | Incident fix |
 
 ## Documentation standard
