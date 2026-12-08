@@ -4,7 +4,7 @@ A home lab that runs like a small company. Three simulated employees sign in eve
 
 This repository holds the build documentation, scripts, and sample data for that environment.
 
-> **Status:** active. Windows user simulation, file shares with auditing, and desktop accounting are built and verified. A fault-injection engine and Red Hat Enterprise Linux integration are next. See [Roadmap](#roadmap).
+> **Status:** active. Windows user simulation, file shares with auditing, desktop accounting, Red Hat Enterprise Linux joined to Active Directory, an internal mail server and an enterprise certificate authority are built and verified. Mail clients and Windows patching (WSUS) are next. See [Roadmap](#roadmap).
 
 ---
 
@@ -21,7 +21,7 @@ This repository holds the build documentation, scripts, and sample data for that
 | Linux administration (RHEL) | Minimal and GUI installs, local DVD repository, joining AD with `realm`, sign-in and sudo by AD group, Cockpit, firewalld, systemd | [SAM-ADM-004](docs/SAM-ADM-004-Red-Hat-foundation.md), [SAM-ADM-005](docs/SAM-ADM-005-Email.md) |
 | Email | Self-hosted mail server, AD as the user directory over LDAPS, service accounts, IMAP and SMTP over TLS, backups and retention | [SAM-ADM-005](docs/SAM-ADM-005-Email.md) |
 | PKI and certificates | Enterprise root CA, auto-enrollment by GPO, LDAPS, trusting the root on Linux, CSRs and `certreq` for Linux servers | [SAM-ADM-006](docs/SAM-ADM-006-Certificate-Services.md) |
-| Linux administration | apt signing-key rotation, fingerprint verification | [SAM-016](docs/SAM-016-NO_PUBKEY-error.md) |
+| Linux administration Ubuntu | apt signing-key rotation, fingerprint verification | [SAM-016](docs/SAM-016-NO_PUBKEY-error.md) |
 | Documentation | A layered runbook standard written for Level 1 technicians through architects | [Documentation standard](#documentation-standard) |
 
 ## Lab architecture
@@ -31,6 +31,8 @@ This repository holds the build documentation, scripts, and sample data for that
 | `Techworks-DC01`, `DC-02` | Windows Server 2025 on Proxmox | Domain controllers, DNS, file shares, audit log |
 | `TW-CL00`, `TW-CL01`, `TW-CL02` | Windows 11 on VMware Workstation | Simulated employee workstations |
 | Linux servers | Ubuntu on Proxmox | DevOps tooling |
+| `twredhat`, `twmail` | Red Hat Enterprise Linux 10 on Proxmox | RHEL server joined to AD; internal mail server (Stalwart) |
+| `TW-CA01` | Windows Server 2025 on Proxmox | Enterprise root certificate authority (AD CS) |
 | Network | Netgate (pfSense), UniFi switching and wireless | Firewall, VLANs, segmentation |
 
 <!-- Add diagrams/lab-architecture.png here -->
@@ -93,11 +95,20 @@ Every document here follows the same structure, so that each reader can stop at 
 - [x] Windows user activity simulation
 - [x] Department shares, permissions and auditing
 - [x] Desktop accounting application and file-lock support scenario
+- [x] Red Hat Enterprise Linux joined to Active Directory
+- [x] Internal email server with directory sign-in
+- [x] Enterprise certificate authority, LDAPS and server certificates
+- [ ] Mailboxes and mail clients for the simulated employees
+- [ ] Windows patching with WSUS
+- [ ] IP address management with NetBox
+- [ ] Ticketing with GLPI, fed by a helpdesk mailbox
+- [ ] Monitoring, central logs and alerts
 - [ ] Fault-injection engine: a database of support tickets from Level 1 to Level 3, injected on a schedule, each with a verify and rollback script
-- [ ] Red Hat Enterprise Linux joined to Active Directory
-- [ ] Web-based ERP (Odoo Community) with directory logins
-- [ ] Central log collection
+- [ ] CRM (SuiteCRM) with directory logins
 - [ ] Ansible for configuration across Windows and Linux
+- [ ] SIEM with Wazuh and Suricata
+- [ ] Security baselines and compliance reporting
+- [ ] Governance, risk and compliance: policies, risk register, NIST CSF mapping
 
 ## How this was built
 
