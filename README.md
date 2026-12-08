@@ -33,6 +33,7 @@ This repository holds the build documentation, scripts, and sample data for that
 | Linux servers | Ubuntu on Proxmox | DevOps tooling |
 | `twredhat`, `twmail` | Red Hat Enterprise Linux 10 on Proxmox | RHEL server joined to AD; internal mail server (Stalwart) |
 | `TW-CA01` | Windows Server 2025 on Proxmox | Enterprise root certificate authority (AD CS) |
+| `TWMGMT` | Windows 11 on a Dell 16 Plus laptop, joined to the domain | Admin workstation: RSAT (AD, Group Policy, certificates), SSH to the Linux servers |
 | Network | Netgate (pfSense), UniFi switching and wireless | Firewall, VLANs, segmentation |
 
 <!-- Add diagrams/lab-architecture.png here -->
