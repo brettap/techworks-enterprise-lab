@@ -5,11 +5,11 @@
 | Document ID | SAM-ADM-007 |
 | Title | Mailbox types (user, shared, distribution list), mail clients and simulated email on the Stalwart server |
 | Owner / Author | Techworks |
-| Status | **In progress.** Parts A, B and C done 2026-12-08 |
-| Last updated | 2026-12-08 |
-| Depends on | SAM-ADM-005 (Stalwart on `twmail`, AD over LDAPS); SAM-ADM-006 (`Techworks Root CA`, twmail certificate); SAM-ADM-001 (simulated users, AGDLP groups, activity script) |
+| Status | **In progress.** Parts A, B and C done 2026-12-08. Part D: D1 to D3 pilot done 2026-12-09; D3 rollout, D4 and D5 open. Related change CHG-20261214-01 (non-lab devices) implemented 2026-12-14; user test of RDP and label printing pending |
+| Last updated | 2026-12-14 |
+| Depends on | SAM-ADM-005 (Stalwart on `twmail`, AD over LDAPS); SAM-ADM-006 (`Techworks Root CA`, twmail certificate); SAM-ADM-008 (`Software$` share on TW-FS01); SAM-ADM-001 (simulated users, AGDLP groups, activity script) |
 
-**Search keywords:** `servicedesk`, `Mailboxes OU`, `shared mailbox`, `group account`, `distribution list`, `mailing list`, `filterRecipient`, `mail attribute`, `just-in-time provisioning`, `provisioned at mail arrival`, `Get-ADGroupMember`, `Get-ADUser -Properties mail`, `User cannot change password`, `curl smtps`, `SEARCH ALL`, `echo $?`, `exit code 127`, `GG_Finance`, `Shared Folders`, `memberOf direct membership`, `EXAMINE`, `all-staff`, `Mailing Lists`, `RCPT TO`, `fan-out`, `Get-ADObject`
+**Search keywords:** `servicedesk`, `Mailboxes OU`, `shared mailbox`, `group account`, `distribution list`, `mailing list`, `filterRecipient`, `mail attribute`, `just-in-time provisioning`, `provisioned at mail arrival`, `Get-ADGroupMember`, `Get-ADUser -Properties mail`, `User cannot change password`, `curl smtps`, `SEARCH ALL`, `echo $?`, `exit code 127`, `GG_Finance`, `Shared Folders`, `memberOf direct membership`, `EXAMINE`, `all-staff`, `Mailing Lists`, `RCPT TO`, `fan-out`, `Get-ADObject`, `Thunderbird MSI`, `Software Installation`, `Assigned`, `hidden share`, `Software$`, `Get-AuthenticodeSignature`, `event 302`, `error 1274`, `MsiInstaller 1034`, `wrapper MSI`, `security filtering`, `GG_SW_Thunderbird`, `klist purge -li 0x3e7`, `Block Inheritance`, `Unmanaged Devices`, `Remote Desktop Users`, `Authenticated Users`, `macOS GPO`
 
 ## How to read this document
 
@@ -17,9 +17,9 @@
 | --- | --- |
 | Level 1 / Level 2 technician | Purpose, the **Steps** and **Expected result** in each Part, Troubleshooting, Command reference |
 | Systems administrator / engineer | All of the above, plus the **Why** notes and **Automation equivalent** |
-| Architect / reviewer | Purpose, Design decisions, Change record, Open items |
+| Architect / reviewer | Purpose, Design decisions, Change records, Open items |
 
-Conventions as in SAM-ADM-005: click paths one click per line starting with `>`; every step has an **Expected result**; **Roadblock** notes record real problems; **▶ Run on** says which machine and shell each block runs on. Placeholders: `<user>`, `<domain-admin>`, `<password>`. Angle brackets only mark the part to replace; never type them.
+Conventions as in SAM-ADM-005: click paths one click per line starting with `>`; every step has an **Expected result**; **Roadblock** notes record real problems; **▶ Run on** says which machine and shell each block runs on. Placeholders: `<user>`, `<domain-admin>`, `<password>`, `<msi-file-name>`. Angle brackets only mark the part to replace; never type them.
 
 ---
 
@@ -33,7 +33,9 @@ Give the lab the three kinds of recipient that a service desk meets every day, o
 | Shared mailbox | `finance@techworks.local` on AD group `GG_Finance`, which Stalwart turns into a group account (Part B) | Shared mailbox |
 | Distribution list | `all-staff@techworks.local`, a Stalwart mailing list with recipients kept by hand (Part C) | Distribution group |
 
-The service desk mailbox is the intake for tickets: techs read it now, and GLPI polls it from SAM-ADM-009.
+The mail client (Thunderbird) is deployed to the Windows clients by Group Policy Software Installation from the `Software$` share (Part D).
+
+The service desk mailbox is the intake for tickets: techs read it now, and GLPI polls it from SAM-ADM-010.
 
 ## 2. Design decisions
 
@@ -46,17 +48,22 @@ The service desk mailbox is the intake for tickets: techs read it now, and GLPI 
 | Shared mailboxes | AD group with a `mail` value | In Stalwart an AD group with an address becomes a **group account**: a shared mailbox, not a distribution list (Stalwart docs, Group accounts) |
 | Distribution lists | Stalwart **mailing list** | The only object that copies each message to each recipient. It is local to Stalwart and **not linked to AD groups** (Stalwart support forum, 2026-09). Its address must not exist on any AD object, or the LDAP lookup answers first and the list is never checked |
 | Address plan | `servicedesk@` (user), `finance@` (shared, on `GG_Finance`), `all-staff@` (list; `it-team@` dropped because the lab has no IT staff accounts yet) | Each address belongs to exactly one object |
+| Mail client deployment | Thunderbird **MSI**, GPO Software Installation, computer configuration, **Assigned**, from `\\tw-fs01.techworks.local\Software$\Thunderbird` | Installs at startup with no user rights needed; the source is a UNC path every computer account can read |
+| Who gets the client | Security filtering on a **deployment group** `GG_SW_Thunderbird` (computers), in new OU `IT Groups` | Pilot on one machine, then roll out by group membership, not by editing the GPO for each machine. `IT Groups` keeps infrastructure groups apart from the `Sim` simulation groups |
+| Thunderbird channel | 162.0 (monthly release) MSI for now; ESR later | The MSI first downloaded was the monthly build. Swapping to ESR later doubles as a GPO package-upgrade exercise |
+| Non-lab devices | Own OU `Unmanaged Devices` with **Block Inheritance**, outside `Workstations` | A personal PC joined to the domain must not receive the lab or simulation GPOs (CHG-20261214-01) |
 
 ## Change record
 
 | Field | Value |
 | --- | --- |
-| Change | Add service desk mailbox, shared mailbox and distribution list; configure mail clients; email from the activity script |
-| Risk | Low. New objects only; no change to existing users, groups, GPOs or Stalwart settings in Part A |
+| Change | Add service desk mailbox, shared mailbox and distribution list; deploy and configure mail clients; email from the activity script |
+| Risk | Low. New objects only; no change to existing users, groups or Stalwart settings in Parts A to C. Part D adds one GPO, linked to `Workstations` but filtered to a group |
 | Implementation | Parts A to E below |
 | Validation | Each step's Expected result |
-| Communication | Lab only; none needed. In production: notify the service desk team of the new address and how to add the mailbox |
+| Communication | Lab only; none needed. In production: notify the service desk team of the new address and how to add the mailbox; tell pilot users that Thunderbird will appear after a restart |
 | Rollback (Part A) | Delete the `servicedesk` user and the `Mailboxes` OU in AD (untick "Protect from accidental deletion" first); delete the `servicedesk` account in Stalwart (Management > Directory > Accounts) |
+| Rollback (Part D) | Remove the computer from `GG_SW_Thunderbird`, or unlink `Workstations - Thunderbird`. Note: because the Mozilla MSI drops its own registration (D3 roadblock), "uninstall when out of scope" may not remove Thunderbird; uninstall it from Settings > Apps if needed (to be tested) |
 
 ---
 
@@ -158,7 +165,7 @@ Get-ADGroupMember GG_Finance | Select-Object SamAccountName
 > double-click Techworks ServiceDesk
 > General
 > E-mail: servicedesk@techworks.local
-> Description: Service desk mailbox: ticket intake (GLPI from SAM-ADM-009)
+> Description: Service desk mailbox: ticket intake (GLPI from SAM-ADM-010)
 > OK
 ```
 
@@ -395,7 +402,7 @@ curl --user ben.gis@techworks.local imaps://twmail.techworks.local/INBOX -X 'SEA
 
 **What this proves:** one message to one address became one copy per recipient, the opposite of Part B. The list is expanded when Stalwart accepts the address (`RCPT TO`); the sender's address is kept, so a bounce from any recipient goes back to the original sender, not to a list owner, and no `List-Id` headers are added (Stalwart docs, Mailing lists).
 
-**Operational note (real-world support issue):** the list does not follow AD. When someone joins or leaves, the list must be edited by hand, or it goes stale: a classic "I'm not getting the all-staff emails" ticket. Automating the sync from AD group membership is an open item for SAM-ADM-022 (Ansible).
+**Operational note (real-world support issue):** the list does not follow AD. When someone joins or leaves, the list must be edited by hand, or it goes stale: a classic "I'm not getting the all-staff emails" ticket. Automating the sync from AD group membership is an open item for SAM-ADM-023 (Ansible).
 
 **Part C result:** a working distribution list, and a clear comparison of the three recipient types.
 
@@ -410,15 +417,369 @@ curl --user ben.gis@techworks.local imaps://twmail.techworks.local/INBOX -X 'SEA
 
 ---
 
+## Part D: Thunderbird on the Windows clients (GPO Software Installation)
+
+**Outcome:** Thunderbird installs itself on the lab's Windows clients at startup, from one copy on the file server, to the computers in one AD group; it trusts `Techworks Root CA`; Amy's client is set up with her mailbox, the shared mailbox and `servicedesk`.
+
+| Step | What | Date | Result |
+| --- | --- | --- | --- |
+| D1 | Pre-checks on TW-CL00 (CA trust, ports) | 2026-12-08 | 993 passed; **465 not yet checked** |
+| D2 | Thunderbird MSI into `Software$`, signature checked | 2026-12-09 | Passed |
+| D3a | GPO `Workstations - Thunderbird`, pilot on TW-CL00 | 2026-12-09 | Passed (installed at restart) |
+| D3b | Deployment group `GG_SW_Thunderbird`; roll out to TW-CL01, TW-CL02 | 2026-12-14 | **In progress** |
+| D4 | ADMX templates in the Central Store; Import Enterprise Roots | | Open |
+| D5 | Amy's account, shared mailbox, `servicedesk` in Thunderbird | | Open |
+
+### D1. Pre-checks on TW-CL00 (read-only)
+
+**▶ Run on:** TW-CL00, Windows PowerShell, signed in as `amy.fin`.
+
+```
+Get-ChildItem Cert:\LocalMachine\Root | Where-Object Subject -like '*Techworks Root CA*' | Select-Object Subject,NotAfter
+```
+
+```
+Test-NetConnection twmail.techworks.local -Port 993
+```
+
+```
+Test-NetConnection twmail.techworks.local -Port 465
+```
+
+**Expected result:** the root CA is listed (valid to 2036); `TcpTestSucceeded : True` for both ports. 993 passed on 2026-12-08; run the 465 check before D5.
+
+### D2. Thunderbird MSI into `Software$`
+
+**▶ Run on:** TWMGMT (domain-joined, signed in as `<domain-admin>`, so the copy to `Software$` needs no extra credentials), browser then Windows PowerShell.
+
+1. Download the MSI, not the default installer:
+
+```
+> https://www.thunderbird.net/en-US/thunderbird/all
+> Release channel: Extended Support Release (ESR) (this lab: the monthly release was taken, see the roadblock)
+> Operating system: Windows MSI 64-bit
+> Language: English (US)
+> Download
+```
+
+2. Check the signature (paste as one line):
+
+```
+Get-AuthenticodeSignature "$env:USERPROFILE\Downloads\<msi-file-name>" | Select-Object Status, @{n='Signer';e={$_.SignerCertificate.Subject}}
+```
+
+**Expected result (passed):** `Valid`, `CN=Mozilla Corporation, OU=Firefox Engineering Operations, O=Mozilla Corporation, ...`.
+
+3. Copy it to the hidden share and check:
+
+```
+Copy-Item "$env:USERPROFILE\Downloads\<msi-file-name>" '\\tw-fs01.techworks.local\Software$\Thunderbird\'
+```
+
+```
+Get-ChildItem '\\tw-fs01.techworks.local\Software$\Thunderbird'
+```
+
+**Expected result (passed 2026-12-09):** one file, `Thunderbird Setup 162.0.msi` (90,136,576 bytes). The signature was checked again on the share copy: `Valid`, Mozilla Corporation.
+
+> **Roadblock:** `Software$` did not appear when browsing `\\tw-fs01.techworks.local`. **Cause:** a share name ending in `$` is hidden from browsing by design. **Fix:** type the full path in the Explorer address bar; in PowerShell use single quotes (`'...\Software$\...'`) so `$` is not read as a variable. **Lesson:** hidden admin shares are opened by name, never found by browsing.
+
+> **Roadblock:** the first download was `Thunderbird Setup 162.0.exe`. **Cause:** the default download button gives the per-user `.exe`; GPO Software Installation accepts only `.msi`. **Fix:** the "all downloads" page with **Windows MSI 64-bit**. The MSI taken was the monthly release (162.0), not ESR; kept for the lab, ESR swap planned as a package-upgrade exercise.
+
+### D3a. The GPO, piloted on TW-CL00
+
+**▶ Run on:** TWMGMT, Group Policy Management, as `<domain-admin>`.
+
+1. Create and link:
+
+```
+> Group Policy Management
+> Forest: techworks.local > Domains > techworks.local
+> right-click Workstations
+> Create a GPO in this domain, and Link it here...
+> Name: Workstations - Thunderbird
+> OK
+> Workstations - Thunderbird > Details tab
+> GPO Status: User configuration settings disabled
+```
+
+2. Pilot scope:
+
+```
+> Workstations - Thunderbird > Scope tab
+> Security Filtering: Authenticated Users > Remove > OK
+> Add... > Object Types... > tick Computers > OK
+> TW-CL00 > Check Names > OK
+```
+
+3. The package:
+
+```
+> right-click Workstations - Thunderbird > Edit
+> Computer Configuration > Policies > Software Settings
+> right-click Software installation > New > Package...
+> File name: \\tw-fs01.techworks.local\Software$\Thunderbird\Thunderbird Setup 162.0.msi
+> Open
+> Deploy Software: Assigned > OK
+> right-click the package > Properties > Deployment tab
+> tick: Uninstall this application when it falls out of the scope of management
+> OK
+```
+
+**Expected result (passed):** the package shows `Mozilla Thunderbird 162.0`, Deployment state `Assigned`, Source `\\tw-fs01.techworks.local\Software$\Thunderbird\Thunderbird Setup 162.0.msi` (a UNC path, never `C:\` or a drive letter).
+
+4. Apply and verify. **▶ Run on:** TW-CL00, elevated Windows PowerShell (check `hostname`).
+
+```
+gpupdate /force
+```
+
+Answer **Y** to the restart. After the restart:
+
+```
+gpresult /r /scope computer
+```
+
+```
+Get-WinEvent -FilterHashtable @{LogName='System';ProviderName='Application Management Group Policy'} -MaxEvents 10 | Select-Object TimeCreated, Id, Message | Format-List
+```
+
+```
+Test-Path 'C:\Program Files\Mozilla Thunderbird\thunderbird.exe'
+```
+
+```
+Get-Package -Name '*Thunderbird*' | Select-Object Name, Version, ProviderName
+```
+
+**Expected result (passed 2026-12-09):**
+
+| Time | Source / ID | Meaning |
+| --- | --- | --- |
+| 18:37:31 | 101, 103, 108, error **1274** | `gpupdate` in a live session: software installation must run before sign-in, so it waited for the restart. Expected, not a fault |
+| 18:38:43 | 301 | Assignment succeeded at startup |
+| 18:39:04 | **302** | Install of Mozilla Thunderbird 162.0 from `Workstations - Thunderbird` succeeded |
+| 18:39:04 | 308 | Software installation settings applied |
+
+`gpresult` listed `Workstations - Thunderbird` under Applied; `thunderbird.exe` present; `Get-Package` showed `Mozilla Thunderbird (x64 en-US) 162.0`, provider `Programs`. A second restart created no new MsiInstaller events: no install loop.
+
+> **Roadblock (my command, wrong log):** the first event-log check searched the **Application** log for `Application Management Group Policy` and failed with *The specified providers do not write events to any of the specified logs*. **Cause:** Software Installation writes to the **System** log. **Lesson:** Software Installation events (101 to 308) are in System; Windows Installer's own events (`MsiInstaller`) are in Application.
+
+> **Roadblock (wrapper MSI):** MsiInstaller logged event **1034** *Windows Installer removed the product ... Mozilla Thunderbird 162.0*, with no install event, and `Get-Package` shows the provider `Programs`, not `msi`. **Cause:** Mozilla's MSI is a wrapper: it runs the normal installer, then drops its own MSI registration. Thunderbird is installed; Windows Installer no longer tracks it. **Impact:** deployment works, but "uninstall when out of scope" and GPO package upgrades probably will not behave like a native MSI (to be tested in a scope-removal drill). **Lesson:** check how a vendor's MSI registers before relying on GPO removal or upgrade.
+
+### D3b. Roll out by deployment group
+
+**Why a group:** the pilot filtered the GPO on one computer object. Adding machines one by one in the GPO is slow and easy to get wrong; a group means "deploy to another PC" is one group membership.
+
+> **Roadblock:** adding TW-CL01 and TW-CL02 in Security Filtering "did not find the device". **Investigation:** `Get-ADComputer -SearchBase 'OU=Workstations,...'` showed the names exactly as expected, so the object picker's search settings (Object Types without Computers, or Locations) were the likely cause. **Fix:** switched to a deployment group. The same check showed two objects that do not belong in `Workstations` (CHG-20261214-01 below) and that `Techworks00` has no computer object (stale DNS record).
+
+1. **OU for infrastructure groups.** **▶ Run on:** TWMGMT, Active Directory Users and Computers.
+
+```
+> right-click techworks.local > New > Organizational Unit
+> Name: IT Groups
+> leave "Protect container from accidental deletion" ticked > OK
+```
+
+2. **The group:**
+
+```
+> right-click IT Groups > New > Group
+> Group name: GG_SW_Thunderbird
+> Group scope: Global, Group type: Security > OK
+> GG_SW_Thunderbird > Members > Add...
+> Object Types... > tick Computers > OK
+> TW-CL00; TW-CL01; TW-CL02 > Check Names > OK
+```
+
+```
+Get-ADGroupMember GG_SW_Thunderbird | Select-Object Name
+```
+
+**Expected result:** TW-CL00, TW-CL01, TW-CL02.
+
+3. **Filter the GPO on the group:**
+
+```
+> Workstations - Thunderbird > Scope tab
+> Security Filtering: Add... > GG_SW_Thunderbird > OK
+> TW-CL00$ > Remove > OK
+```
+
+4. **On each new client** (elevated prompt). A computer reads its group memberships at startup; purging the computer's Kerberos tickets saves one restart:
+
+```
+klist purge -li 0x3e7
+```
+
+```
+gpupdate /force
+```
+
+**Expected result:** after the restart, `gpresult /r /scope computer` lists `Workstations - Thunderbird` under Applied and `GG_SW_Thunderbird` in the computer's groups; event 302 in the System log.
+
+**Automation equivalent** (not run in this lab):
+
+```
+New-ADOrganizationalUnit -Name 'IT Groups' -Path 'DC=techworks,DC=local'
+New-ADGroup -Name GG_SW_Thunderbird -GroupScope Global -GroupCategory Security -Path 'OU=IT Groups,DC=techworks,DC=local'
+Add-ADGroupMember GG_SW_Thunderbird -Members 'TW-CL00$','TW-CL01$','TW-CL02$'
+```
+
+(Computer accounts take a trailing `$` in PowerShell.)
+
+**macOS note:** the MacBook (`4techworkss-mac`) is bound to AD but **does not process Group Policy**, and Software Installation relies on Windows Installer. It is not in the group. Thunderbird 128 and later need macOS 10.15 or later; on High Sierra (10.13) the last version that runs is 115 ESR, which no longer gets security updates. If installed, do it by hand from the DMG and record it as a known exception. Managed Mac deployment (MDM such as Intune or Jamf, or Munki) belongs in SAM-ADM-018 / SAM-ADM-032.
+
+### D4. Thunderbird policy templates and Import Enterprise Roots (open)
+
+Plan: check the Central Store exists (`\\techworks.local\SYSVOL\techworks.local\Policies\PolicyDefinitions`); download the release zip from `github.com/thunderbird/policy-templates`, `Unblock-File`, expand; copy the `.admx` files to the Central Store and the `en-US` `.adml` files to its `en-US` folder; in a computer GPO set **Certificates > Import Enterprise Roots** so Thunderbird trusts `Techworks Root CA` from the Windows store. Users should not open Thunderbird before this, or a profile is created without the setting.
+
+### D5. Accounts in Thunderbird (open)
+
+Plan: Amy's account (IMAP `twmail.techworks.local` 993 SSL/TLS, SMTP 465 SSL/TLS, username = UPN); `Shared Folders/finance@techworks.local` visible; `servicedesk` as a second account.
+
+---
+
+## Related change CHG-20261214-01: non-lab devices out of the lab GPOs
+
+| Field | Value |
+| --- | --- |
+| Change | Move the household PC `4TECHWORKS` (domain-joined, used only to RDP in and print shipping labels) out of `Workstations` into new OU `Unmanaged Devices` with Block Inheritance; disable the stale computer object `TESTBENCH` |
+| Reason | Found during D3b: `4TECHWORKS` received nine domain GPOs, including both **Sim** policies (user-activity simulation) and the Workstations policies. `TESTBENCH` is an old object; the hardware is now the Proxmox host `pve02` |
+| Risk | Medium for the household PC: removing GPOs could remove RDP access or a printer. Checked first (below) |
+| Implementation | Steps 1 to 4 below, outside the PC's working hours |
+| Validation | RDP by the household user and by the admin account; one test label printed; `gpresult` shows only Local Group Policy |
+| Communication | Told the PC's user before and after; asked her to test RDP and a label |
+| Rollback | Move `4TECHWORKS` back to `Workstations` and run `gpupdate /force`; re-enable `TESTBENCH` |
+
+### 1. What the PC depended on (read-only)
+
+**▶ Run on:** 4TECHWORKS, elevated Windows PowerShell.
+
+```
+gpresult /r /scope computer
+```
+
+**Result:** Default Domain Policy, GPO-Workstation-Remote-Administration, Workstations - Power Management, GPO-Workstation-Remote-Management, GPO-Workstation-Powershell-Policy, Allow ICMPv4, Sim - Audit Policy, Sim - Client Settings, Workstations - Wait for network.
+
+```
+Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services' -Name fDenyTSConnections
+```
+
+```
+Get-ItemProperty 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name fDenyTSConnections
+```
+
+**Result:** the policy value does not exist; the local value is `0`. **RDP is enabled locally, not by GPO** (it was set up before the domain had an RDP policy).
+
+```
+Get-LocalGroupMember 'Remote Desktop Users'
+```
+
+**Result:** the household user's **local** account, and `NT AUTHORITY\Authenticated Users` (see the finding below).
+
+```
+Get-LocalGroupMember Administrators
+```
+
+**Result:** local Administrator, two local accounts, `TECHWORKS\Domain Admins`, `TECHWORKS\Workstation-Admins`. Domain Admins was added locally at domain join, so the admin account keeps RDP access without any GPO.
+
+```
+Get-Printer | Select-Object Name, Type, PortName, DriverName
+```
+
+**Result:** the label printer `POLONO PL60` is `Local` on `USB001`: installed on the PC, not by policy. (Printers marked "(redirected)" belong to the open RDP session.)
+
+### 2. Create the OU and block inheritance
+
+**▶ Run on:** TWMGMT.
+
+```
+> Active Directory Users and Computers
+> right-click techworks.local > New > Organizational Unit
+> Name: Unmanaged Devices (protected from accidental deletion) > OK
+> Group Policy Management
+> right-click Unmanaged Devices > Block Inheritance
+```
+
+**Expected result:** a blue **!** on the OU in GPMC.
+
+### 3. Move the PC
+
+```
+> Active Directory Users and Computers
+> Workstations > right-click 4TECHWORKS > Move...
+> Unmanaged Devices > OK
+```
+
+**▶ Run on:** 4TECHWORKS: `gpupdate /force`, then `gpresult /r /scope computer`.
+
+**Expected result:** `Default Domain Policy` and `Local Group Policy` only. (Block Inheritance stops every inherited link except **Enforced** ones; the Default Domain Policy link at the domain root is Enforced, padlock icon in GPMC, so it still applies. It carries the domain's password and account rules.)
+
+**Result (passed 2026-12-14 16:25):** `CN=4TECHWORKS,OU=Unmanaged Devices,...`; applied: Default Domain Policy, Local Group Policy. The Sim and Workstations GPOs are gone.
+
+```
+Get-NetFirewallRule -PolicyStore ActiveStore -DisplayGroup 'Remote Desktop' | Select-Object DisplayName, Enabled, PolicyStoreSourceType
+```
+
+**Result (passed):** Remote Desktop Shadow (TCP-In), User Mode (UDP-In) and User Mode (TCP-In), all `True`, all `Local`. RDP does not depend on any GPO.
+
+> **Roadblock:** the first `gpupdate /force` failed: *Windows could not apply the registry-based policy settings for the Group Policy object LocalGPO* (System log, Group Policy event **1096**). **Cause:** a damaged local policy file, `C:\Windows\System32\GroupPolicy\Machine\Registry.pol`. While it is damaged, policy processing stops and the PC keeps its old results. **Fix:** `Rename-Item 'C:\Windows\System32\GroupPolicy\Machine\Registry.pol' 'Registry.pol.bak'`, then `gpupdate /force`: both Computer and User policy updated. (Rollback: rename it back.) **Lesson:** event 1096 naming LocalGPO points at the machine's own `Registry.pol`, not at a domain GPO.
+
+> **Roadblock:** after "moving" the PC, `gpresult` and `Get-ADComputer` on **both** DCs still showed `OU=Workstations`. **Cause:** ADUC showed the `Workstations` OU as empty (*There are no items to show in this view*) although AD held six computers there: a view filter hid them, so the move had never been made. **Fix:** moved it with PowerShell, then cleared View > Filter Options > Show all types of objects:
+
+```
+Get-ADComputer 4TECHWORKS | Move-ADObject -TargetPath 'OU=Unmanaged Devices,DC=techworks,DC=local'
+```
+
+**Lesson:** when ADUC and PowerShell disagree, trust `Get-ADComputer`; check each DC with `-Server` to tell a missing change from slow replication.
+
+### 4. TESTBENCH
+
+```
+> Workstations > right-click TESTBENCH > Disable Account
+> Properties > Description: Disabled 2026-12-14, hardware now pve02 (Proxmox); delete after 2026-12-21
+```
+
+```
+Get-ADComputer TESTBENCH | Select-Object Name, Enabled
+```
+
+**Result (passed 2026-12-14):** `Enabled False`. Disable first, delete a week later: if anything depended on it, re-enabling is instant.
+
+### Findings
+
+- **`Authenticated Users` in Remote Desktop Users** on the household PC: any domain account (including the simulated users) could RDP in. Planned fix, after the move:
+
+```
+Remove-LocalGroupMember -Group 'Remote Desktop Users' -Member 'NT AUTHORITY\Authenticated Users'
+```
+
+  **Result (done 2026-12-14 16:29):** `Get-LocalGroupMember 'Remote Desktop Users'` lists only the household user's local account. The admin account still gets in through local Administrators (`TECHWORKS\Domain Admins`).
+- **Domain Admin sign-ins on a less-trusted PC** leave those credentials cached there. Better practice: a separate workstation-admin account, or LAPS for the local Administrator password (SAM-ADM-015 / 031).
+
+---
+
 ## Open items
 
 - [x] Part A: service desk mailbox (2026-12-08).
 - [x] Part B: shared mailbox `finance@` on `GG_Finance` (2026-12-08).
 - [x] Part C: distribution list `all-staff@` as a Stalwart mailing list (2026-12-08).
+- [x] D2, D3a: Thunderbird MSI on `Software$`; GPO pilot on TW-CL00 (2026-12-09).
+- [ ] D3b: `IT Groups` OU, `GG_SW_Thunderbird`, filter swap, TW-CL01 and TW-CL02 restarted and checked.
+- [ ] D1: check port 465 from TW-CL00.
+- [ ] D4: ADMX templates in the Central Store; Import Enterprise Roots.
+- [ ] D5: Thunderbird accounts for Amy (own, `finance@`, `servicedesk`).
+- [ ] Scope-removal drill: take a client out of `GG_SW_Thunderbird` and see whether the wrapper MSI is uninstalled.
+- [ ] Swap to the ESR MSI (GPO package upgrade exercise).
+- [x] CHG-20261214-01: 4TECHWORKS in `Unmanaged Devices`; only Default Domain Policy and Local Group Policy apply; RDP firewall rules Local; `Authenticated Users` removed from Remote Desktop Users (2026-12-14).
+- [ ] CHG-20261214-01 validation: household user RDPs in and prints one test label; then close the change.
+- [ ] Delete the `TESTBENCH` object after 2026-12-21 (and any DNS record).
+- [ ] SAM-ADM-015: move admin groups (`DL_twmail_admins`, `GG_Linux_admins` etc.) into `IT Groups`; find which GPO added `Authenticated Users` to Remote Desktop Users; stale `Techworks00` DNS record; workstation admin account / LAPS.
+- [ ] SAM-ADM-018 / 032: macOS software deployment (MDM or Munki); the MacBook on High Sierra is unsupported by current Thunderbird.
 - [ ] Optional: shared mailboxes for `GG_GIS` and `GG_Operations` the same way.
-- [ ] Part D: Thunderbird on the Windows clients (IMAP 993, SMTP 465, `Techworks Root CA`).
 - [ ] Part E: email from the SAM-ADM-001 activity script.
-- [ ] Later (SAM-ADM-022, Ansible): sync mailing-list recipients from AD group membership.
+- [ ] Later (SAM-ADM-023, Ansible): sync mailing-list recipients from AD group membership.
 
 ## Troubleshooting
 
@@ -431,6 +792,19 @@ curl --user ben.gis@techworks.local imaps://twmail.techworks.local/INBOX -X 'SEA
 | Mail to a mailing list address rejected with `550 5.1.1` | An AD object has the same `mail` value (AD answers first), or the list is empty or disabled | `Get-ADObject -Filter 'mail -eq "<address>"'`; check the list's recipients |
 | Someone missing from a distribution list | Lists do not follow AD groups | Edit the list's recipients (Management > Directory > Mailing Lists) |
 | AD user missing from Stalwart's account list | Accounts are created at first mail or sign-in | Send a message to the user, or sign in once |
+| `Software$` not visible on the server | Hidden share (`$`) | Type the full UNC path; single quotes in PowerShell |
+| Software Installation refuses the file | It is an `.exe` | Download the vendor's MSI |
+| Events 101/108 with error 1274 after `gpupdate` | Software installation only runs at startup | Restart; check for 301 and 302 |
+| `Get-WinEvent` "providers do not write events to any of the specified logs" | Wrong log for that provider | Application Management Group Policy is in **System**; MsiInstaller in **Application** |
+| MsiInstaller 1034 "removed the product" right after a GPO install | Vendor wrapper MSI drops its registration | Check the program is present (`Test-Path`, `Get-Package`); expect GPO removal/upgrade to behave differently |
+| A computer is not found when adding it to a GPO or group | Object Types excludes Computers, or Locations is not the domain | Object Types > Computers; Locations > techworks.local; confirm the name with `Get-ADComputer` |
+| New group membership not applied to a computer | Computer reads its groups at startup | `klist purge -li 0x3e7`, `gpupdate /force`, restart |
+| A personal or non-lab PC gets lab GPOs | It sits in `Workstations` | Move it to `Unmanaged Devices` (Block Inheritance) |
+| Default Domain Policy still applies under Block Inheritance | Its link is Enforced | Expected; Enforced links override Block Inheritance |
+| `gpupdate` fails: "could not apply the registry-based policy settings for ... LocalGPO" (event 1096) | Damaged `C:\Windows\System32\GroupPolicy\Machine\Registry.pol` | Rename it to `Registry.pol.bak`; `gpupdate /force` |
+| An OU looks empty in ADUC but PowerShell finds objects | ADUC view filter | View > Filter Options > Show all types of objects; F5 |
+| A computer still shows the old OU after a move | Move not made, or replication | `Get-ADComputer <name> -Server <each DC>`; `Move-ADObject` |
+| A Mac does not get a GPO | macOS does not process Group Policy | Use an MDM or Munki |
 
 ## Command reference
 
@@ -446,6 +820,22 @@ curl --user ben.gis@techworks.local imaps://twmail.techworks.local/INBOX -X 'SEA
 | Does any AD object use an address | `Get-ADObject -Filter 'mail -eq "<address>"' -Properties mail` |
 | Open a shared mailbox's Inbox read-only | `curl --user <user>@techworks.local imaps://twmail.techworks.local/ -X 'EXAMINE "Shared Folders/<group address>/INBOX"'` |
 | Count messages in an inbox | `curl --user <user>@techworks.local imaps://twmail.techworks.local/INBOX -X 'SEARCH ALL'` |
+| Check a file's digital signature | `Get-AuthenticodeSignature <file> \| Select-Object Status, @{n='Signer';e={$_.SignerCertificate.Subject}}` |
+| List a hidden share | `Get-ChildItem '\\<server>\<share>$'` |
+| GPOs applied to the computer | `gpresult /r /scope computer` |
+| Software Installation events | `Get-WinEvent -FilterHashtable @{LogName='System';ProviderName='Application Management Group Policy'} -MaxEvents 10` |
+| Windows Installer events | `Get-WinEvent -FilterHashtable @{LogName='Application';ProviderName='MsiInstaller'} -MaxEvents 5` |
+| Installed program and its provider | `Get-Package -Name '*<name>*' \| Select-Object Name, Version, ProviderName` |
+| Computers in an OU | `Get-ADComputer -Filter * -SearchBase '<OU DN>' \| Select-Object Name, Enabled` |
+| Refresh a computer's group memberships | `klist purge -li 0x3e7` then `gpupdate /force` |
+| Disable a computer object | `Disable-ADAccount -Identity '<computer>$'` |
+| Move a computer to another OU | `Get-ADComputer <name> \| Move-ADObject -TargetPath '<OU DN>'` |
+| Where is an object, on a given DC | `Get-ADComputer <name> -Server <dc>.techworks.local \| Select-Object DistinguishedName` |
+| RDP firewall rules and their source | `Get-NetFirewallRule -PolicyStore ActiveStore -DisplayGroup 'Remote Desktop' \| Select-Object DisplayName, Enabled, PolicyStoreSourceType` |
+| Last Group Policy processing failure | `Get-WinEvent -FilterHashtable @{LogName='System';ProviderName='Microsoft-Windows-GroupPolicy';Id=1096} -MaxEvents 1` |
+| Who may RDP in / who is local admin | `Get-LocalGroupMember 'Remote Desktop Users'` / `Get-LocalGroupMember Administrators` |
+| Is RDP set by policy or locally | `Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services' -Name fDenyTSConnections` / `Get-ItemProperty 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name fDenyTSConnections` |
+| Installed printers | `Get-Printer \| Select-Object Name, Type, PortName, DriverName` |
 
 ## Document history
 
@@ -454,3 +844,5 @@ curl --user ben.gis@techworks.local imaps://twmail.techworks.local/INBOX -X 'SEA
 | 2026-12-08 | First issue: purpose, design decisions (three recipient types, Stalwart group vs mailing list), change record, Part A (recipient filter check, users and groups, `Mailboxes` OU, `servicedesk` user, mail before first sign-in) | Techworks |
 | 2026-12-08 | Added Part B (shared mailbox `finance@` on `GG_Finance`; direct-membership design note; one-copy test) | Techworks |
 | 2026-12-08 | Added Part C (mailing list `all-staff@`, AD address check, fan-out test, comparison of the three recipient types); A4 password test closed by C3 | Techworks |
+| 2026-12-14 | Added Part D so far: MSI to `Software$`, GPO Software Installation pilot on TW-CL00, deployment group rollout; roadblocks (hidden share, .exe vs .msi, wrong event log, wrapper MSI, object picker); macOS note. Added CHG-20261214-01 (household PC to `Unmanaged Devices`, TESTBENCH disabled). Phase numbers updated to the 2026-12-08 renumbering (GLPI 010, Ansible 023) | Techworks |
+| 2026-12-14 | CHG-20261214-01 implemented: move done by PowerShell; roadblocks added (damaged local Registry.pol, event 1096; ADUC view filter); Default Domain Policy explained (Enforced); RDP firewall rules Local; `Authenticated Users` removed from Remote Desktop Users | Techworks |
